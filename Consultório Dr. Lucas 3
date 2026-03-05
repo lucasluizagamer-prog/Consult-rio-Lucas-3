@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Médico Pro - Dr. Lucas Cano</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #023e8a;
+            --secondary: #0077b6;
+            --accent: #caf0f8;
+            --bg: #f8f9fa;
+            --white: #ffffff;
+            --danger: #d90429;
+            --success: #2b9348;
+            --warning: #fca311;
+        }
+
+        body { font-family: 'Segoe UI', Roboto, sans-serif; margin: 0; background: var(--bg); color: #333; }
+        
+        nav { background: var(--primary); padding: 15px; display: flex; justify-content: center; gap: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 1000; flex-wrap: wrap; }
+        nav a { color: white; text-decoration: none; font-weight: 500; cursor: pointer; padding: 8px 16px; border-radius: 20px; transition: 0.3s; font-size: 0.9rem; }
+        nav a:hover { background: rgba(255,255,255,0.2); }
+        .nav-admin { background: var(--warning); color: #000 !important; }
+
+        .container { max-width: 1000px; margin: 30px auto; background: var(--white); padding: 40px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        section { display: none; animation: fadeIn 0.5s; }
+        section.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* BUSCA INTELIGENTE */
+        .search-box { margin-bottom: 20px; display: flex; gap: 10px; }
+        .search-box input { flex: 1; margin-bottom: 0; border: 2px solid var(--accent); }
+
+        /* STATUS TAGS */
+        .status-badge { padding: 4px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; text-transform: uppercase; }
+        .status-pendente { background: #eee; color: #666; }
+        .status-confirmado { background: #dcfce7; color: var(--success); }
+        .status-finalizado { background: #dbeafe; color: var(--primary); }
+
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .full-width { grid-column: span 2; }
+        input, textarea, select { width: 100%; padding: 12px; border: 1.5px solid #dee2e6; border-radius: 8px; margin-bottom: 10px; box-sizing: border-box; font-size: 1rem; }
+        
+        button { border: none; padding: 10px 15px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; }
+        .btn-main { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-del { background: #fee2e2; color: var(--danger); }
+        
+        .card { border: 1px solid #edf2f7; padding: 20px; border-radius: 10px; margin-bottom: 15px; background: #fff; transition: 0.3s; }
+        .card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px; }
+
+        .med-tabs { display: flex; gap: 10px; padding-bottom: 15px; border-bottom: 2px solid #eee; margin-bottom: 25px; }
+        
+        #pdf-template { display: none; padding: 40px; color: #000; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <a onclick="showSection('inicio')">INÍCIO</a>
+    <a onclick="showSection('quem-somos')">QUEM SOMOS</a>
+    <a onclick="showSection('agendamento')">AGENDAMENTO</a>
+    <a onclick="showSection('paciente-docs')">MEUS LAUDOS</a>
+    <a onclick="showSection('area-medica')" class="nav-admin">ÁREA MÉDICA</a>
+</nav>
+
+<section id="inicio" class="container active">
+    <div style="text-align: center;">
+        <h1>Consultório Dr. Lucas Cano</h1>
+        <p>WhatsApp: (+55) 19 99508-3511 | Discord: @lucass_xz</p>
+    </div>
+</section>
+
+<section id="quem-somos" class="container">
+    <h2>Dr. Lucas Cano - UNICAMP</h2>
+    <p>Especialista em Clínica Médica e Pneumologia.</p>
+</section>
+
+<section id="agendamento" class="container">
+    <h2>Agendar Consulta</h2>
+    <form onsubmit="handleAgendamento(event)" id="form-agenda">
+        <div class="form-grid">
+            <input type="text" id="ag-nome" placeholder="Nome Completo" required>
+            <input type="number" id="ag-idade" placeholder="Idade" required>
+            <input type="text" id="ag-esp" placeholder="Especialidade" required class="full-width">
+            <input type="date" id="ag-data" required>
+            <input type="time" id="ag-hora" required>
+            <input type="text" id="ag-contato" placeholder="WhatsApp" required class="full-width">
+        </div>
+        <button type="submit" class="btn-main">Enviar Solicitação</button>
+    </form>
+</section>
+
+<section id="paciente-docs" class="container">
+    <h2>Documentos do Paciente</h2>
+    <div id="paciente-lista"></div>
+</section>
+
+<section id="area-medica" class="container">
+    <div id="login-form" style="text-align: center;">
+        <h2>🔐 Login Médico</h2>
+        <input type="text" id="user" placeholder="Usuário">
+        <input type="password" id="pass" placeholder="Senha">
+        <button onclick="login()" class="btn-main">Entrar</button>
+    </div>
+
+    <div id="med-content" style="display:none;">
+        <div class="med-tabs">
+            <button onclick="showMedTab('tab-agenda')">Agenda</button>
+            <button onclick="showMedTab('tab-prontuarios')">Prontuários</button>
+            <button onclick="showMedTab('tab-laudos')">Laudos/Prescrições</button>
+        </div>
+
+        <div id="tab-agenda" class="med-tab-content">
+            <h3>Agenda de Consultas</h3>
+            <div id="med-lista-agenda"></div>
+        </div>
+
+        <div id="tab-prontuarios" class="med-tab-content" style="display:none;">
+            <h3>Histórico de Prontuários</h3>
+            <div class="search-box">
+                <input type="text" id="busca-prontuario" placeholder="🔍 Buscar paciente pelo nome..." onkeyup="renderAll()">
+                <button onclick="abrirNovoProntuario()" class="btn-main">+ Novo</button>
+            </div>
+            <div id="med-lista-prontuarios"></div>
+        </div>
+
+        <div id="tab-laudos" class="med-tab-content" style="display:none;">
+            <h3>Emissão de Documentos</h3>
+            <div class="card">
+                <input type="text" id="doc-paciente" placeholder="Nome do Paciente">
+                <textarea id="doc-conteudo" rows="4" placeholder="Conteúdo..."></textarea>
+                <button onclick="salvarDoc()" class="btn-main">Publicar</button>
+            </div>
+            <div class="search-box" style="margin-top:20px;">
+                <input type="text" id="busca-doc" placeholder="🔍 Filtrar laudos..." onkeyup="renderAll()">
+            </div>
+            <div id="med-lista-docs"></div>
+        </div>
+    </div>
+</section>
+
+<div id="pdf-template">
+    <div style="border-bottom: 2px solid #023e8a; padding-bottom: 10px;">
+        <h1 style="color:#023e8a">DR. LUCAS CANO</h1>
+        <p>Clínica Médica e Pneumologia</p>
+    </div>
+    <div id="pdf-body" style="padding: 20px 0;"></div>
+    <p style="text-align:center; margin-top:50px;">_________________________<br>Assinatura Médica</p>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('clinic_db_v2')) || {
+        agenda: [], prontuarios: [], documentos: []
+    };
+
+    function saveDB() {
+        localStorage.setItem('clinic_db_v2', JSON.stringify(db));
+        renderAll();
+    }
+
+    function showSection(id) {
+        document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function showMedTab(id) {
+        document.querySelectorAll('.med-tab-content').forEach(t => t.style.display = 'none');
+        document.getElementById(id).style.display = 'block';
+    }
+
+    function login() {
+        if(document.getElementById('user').value === 'Lucas Cano' && document.getElementById('pass').value === 'Lucas@54') {
+            document.getElementById('login-form').style.display = 'none';
+            document.getElementById('med-content').style.display = 'block';
+            renderAll();
+        }
+    }
+
+    function handleAgendamento(e) {
+        e.preventDefault();
+        db.agenda.push({
+            id: Date.now(),
+            nome: document.getElementById('ag-nome').value,
+            data: document.getElementById('ag-data').value,
+            hora: document.getElementById('ag-hora').value,
+            contato: document.getElementById('ag-contato').value,
+            status: 'pendente'
+        });
+        saveDB();
+        alert('Agendado!');
+        document.getElementById('form-agenda').reset();
+    }
+
+    // FUNÇÕES DE STATUS
+    function alterarStatus(id, novoStatus) {
+        const ag = db.agenda.find(x => x.id === id);
+        ag.status = novoStatus;
+        if(novoStatus === 'finalizado') {
+            abrirNovoProntuario(ag.nome);
+        }
+        saveDB();
+    }
+
+    function abrirNovoProntuario(nomePreenchido = "") {
+        const texto = prompt("Prontuário para: " + (nomePreenchido || "Novo Paciente"), 
+            `PACIENTE: ${nomePreenchido}\n---\nSINTOMAS:\nDIAGNÓSTICO:\nTRATAMENTO:`);
+        if(texto) {
+            db.prontuarios.push({ id: Date.now(), nome: nomePreenchido, texto: texto, data: new Date().toLocaleDateString() });
+            saveDB();
+            showMedTab('tab-prontuarios');
+        }
+    }
+
+    function salvarDoc() {
+        db.documentos.push({
+            id: Date.now(),
+            paciente: document.getElementById('doc-paciente').value,
+            texto: document.getElementById('doc-conteudo').value,
+            data: new Date().toLocaleDateString()
+        });
+        saveDB();
+        document.getElementById('doc-paciente').value = "";
+        document.getElementById('doc-conteudo').value = "";
+    }
+
+    function renderAll() {
+        const buscaP = document.getElementById('busca-prontuario').value.toLowerCase();
+        const buscaD = document.getElementById('busca-doc').value.toLowerCase();
+
+        // Render Agenda
+        document.getElementById('med-lista-agenda').innerHTML = db.agenda.map(a => `
+            <div class="card">
+                <span class="status-badge status-${a.status}">${a.status}</span><br>
+                <strong>${a.nome}</strong> (${a.data} às ${a.hora})
+                <div class="card-actions">
+                    <button onclick="alterarStatus(${a.id}, 'confirmado')" class="btn-success">Confirmar</button>
+                    <button onclick="alterarStatus(${a.id}, 'finalizado')" class="btn-main">Atender/Finalizar</button>
+                    <button onclick="db.agenda = db.agenda.filter(x=>x.id!==${a.id}); saveDB()" class="btn-del">Remover</button>
+                </div>
+            </div>
+        `).join('');
+
+        // Render Prontuários com Busca
+        document.getElementById('med-lista-prontuarios').innerHTML = db.prontuarios
+            .filter(p => p.nome.toLowerCase().includes(buscaP) || p.texto.toLowerCase().includes(buscaP))
+            .map(p => `
+                <div class="card">
+                    <strong>${p.data}</strong>
+                    <pre style="white-space: pre-wrap; font-family: inherit;">${p.texto}</pre>
+                    <button onclick="db.prontuarios = db.prontuarios.filter(x=>x.id!==${p.id}); saveDB()" class="btn-del">Excluir</button>
+                </div>
+            `).join('');
+
+        // Render Docs (Médico e Paciente)
+        const docsFiltrados = db.documentos.filter(d => d.paciente.toLowerCase().includes(buscaD));
+        document.getElementById('med-lista-docs').innerHTML = docsFiltrados.map(d => `
+            <div class="card">
+                <strong>${d.paciente}</strong> (${d.data})
+                <div class="card-actions">
+                    <button onclick="gerarPDF('${d.texto}', 'Documento')" class="btn-main">PDF</button>
+                    <button onclick="db.documentos = db.documentos.filter(x=>x.id!==${d.id}); saveDB()" class="btn-del">Excluir</button>
+                </div>
+            </div>
+        `).join('');
+
+        document.getElementById('paciente-lista').innerHTML = db.documentos.map(d => `
+            <div class="card">
+                <strong>Doc de ${d.data}</strong> para ${d.paciente}
+                <button onclick="gerarPDF('${d.texto}', 'Laudo')" class="btn-main">Baixar PDF</button>
+            </div>
+        `).join('');
+    }
+
+    function gerarPDF(texto, titulo) {
+        document.getElementById('pdf-body').innerText = texto;
+        const element = document.getElementById('pdf-template');
+        element.style.display = 'block';
+        html2pdf().from(element).save().then(() => element.style.display = 'none');
+    }
+
+    renderAll();
+</script>
+</body>
+</html>
